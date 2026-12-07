@@ -258,6 +258,8 @@ async def test_buttons(test_setup):
 @pytest.mark.asyncio
 async def test_number_and_switch(test_setup):
     """Test cook time number and auto start switch."""
+    from custom_components.joule.const import CONF_TARGET_COOK_TIME
+
     coord, entry, hass, _mock_client = test_setup
 
     num = JouleCookTimeNumber(coord, entry)
@@ -265,6 +267,14 @@ async def test_number_and_switch(test_setup):
 
     await num.async_set_native_value(90.0)
     assert coord.target_cook_time_minutes == 90
+    hass.config_entries.async_update_entry.assert_called()
+    updated_options = hass.config_entries.async_update_entry.call_args.kwargs["options"]
+    assert updated_options[CONF_TARGET_COOK_TIME] == 90
+
+    # Verify newly initialized coordinator reads persisted target_cook_time
+    entry.options = updated_options
+    new_coord = JouleDataUpdateCoordinator(hass, entry, _mock_client, MagicMock())
+    assert new_coord.target_cook_time_minutes == 90
 
     sw = JouleAutoStartTimerSwitch(coord, entry)
     assert sw.is_on is False

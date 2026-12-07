@@ -11,7 +11,19 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 from joule_ble import JouleAuthData, JouleClient, JouleModel
 
-from .const import CONF_AUTH_SECRET, CONF_AUTH_TOKEN, CONF_MODEL, DOMAIN, PLATFORMS
+from .const import (
+    CONF_AUTH_SECRET,
+    CONF_AUTH_TOKEN,
+    CONF_AUTO_START_TIMER,
+    CONF_IDLE_TIMEOUT,
+    CONF_MODEL,
+    CONF_TARGET_COOK_TIME,
+    DEFAULT_AUTO_START_TIMER,
+    DEFAULT_COOK_TIME_MINUTES,
+    DEFAULT_IDLE_TIMEOUT,
+    DOMAIN,
+    PLATFORMS,
+)
 from .coordinator import JouleDataUpdateCoordinator
 from .services import async_setup_services, async_unload_services
 
@@ -97,8 +109,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle options update."""
-    await hass.config_entries.async_reload(entry.entry_id)
+    """Apply options updates in-place without reloading or disconnecting BLE."""
+    coordinator: JouleDataUpdateCoordinator | None = hass.data.get(DOMAIN, {}).get(
+        entry.entry_id
+    )
+    if coordinator is None:
+        return
+    coordinator.auto_start_timer = entry.options.get(
+        CONF_AUTO_START_TIMER, DEFAULT_AUTO_START_TIMER
+    )
+    coordinator.idle_timeout_seconds = entry.options.get(
+        CONF_IDLE_TIMEOUT, DEFAULT_IDLE_TIMEOUT
+    )
+    coordinator.target_cook_time_minutes = int(
+        entry.options.get(CONF_TARGET_COOK_TIME, DEFAULT_COOK_TIME_MINUTES)
+    )
+    coordinator.async_update_listeners()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

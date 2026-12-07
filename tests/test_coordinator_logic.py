@@ -210,3 +210,68 @@ async def test_coordinator_advertisement_auto_connect(mock_joule_client):
     # Verify background connection was scheduled
     assert hass.async_create_task.called
     assert coord.client._recipient_address == b"\x11\x22\x33\x44\x55\x66\x77\x88"
+
+
+@pytest.mark.asyncio
+async def test_async_update_options_in_place_without_reload(mock_joule_client):
+    """Test async_update_options updates coordinator in-place without reloading entry."""
+    from unittest.mock import AsyncMock
+
+    from custom_components.joule import async_update_options
+    from custom_components.joule.const import (
+        CONF_AUTO_START_TIMER,
+        CONF_IDLE_TIMEOUT,
+        CONF_TARGET_COOK_TIME,
+        DOMAIN,
+    )
+
+    hass = MagicMock()
+    hass.config_entries.async_reload = AsyncMock()
+
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    entry.data = {"address": "AA:BB:CC:DD:EE:FF"}
+    entry.options = {CONF_TARGET_COOK_TIME: 120, CONF_AUTO_START_TIMER: False}
+
+    ble_device = MagicMock()
+    ble_device.address = "AA:BB:CC:DD:EE:FF"
+
+    coord = JouleDataUpdateCoordinator(hass, entry, mock_joule_client, ble_device)
+    assert coord.target_cook_time_minutes == 120
+    assert coord.auto_start_timer is False
+
+    hass.data = {DOMAIN: {entry.entry_id: coord}}
+
+    entry.options = {
+        CONF_TARGET_COOK_TIME: 180,
+        CONF_AUTO_START_TIMER: True,
+        CONF_IDLE_TIMEOUT: 600,
+    }
+    await async_update_options(hass, entry)
+
+    hass.config_entries.async_reload.assert_not_called()
+    assert coord.auto_start_timer is True
+    assert coord.target_cook_time_minutes == 180
+    assert coord.idle_timeout_seconds == 600
+
+
+@pytest.mark.asyncio
+async def test_enable_auto_start_while_waiting_for_food(mock_joule_client):
+    """Test toggling auto-start ON while WAITING_FOR_FOOD schedules drop_food."""
+    hass = MagicMock()
+    hass.async_create_task = MagicMock()
+
+    entry = MagicMock()
+    entry.entry_id = "test_entry"
+    entry.data = {"address": "AA:BB:CC:DD:EE:FF"}
+    entry.options = {}
+
+    ble_device = MagicMock()
+    ble_device.address = "AA:BB:CC:DD:EE:FF"
+
+    coord = JouleDataUpdateCoordinator(hass, entry, mock_joule_client, ble_device)
+    coord.data = JouleState(connected=True, program_step=CookState.WAITING_FOR_FOOD)
+
+    coord.async_set_auto_start_timer(True)
+    assert coord.auto_start_timer is True
+    assert hass.async_create_task.called

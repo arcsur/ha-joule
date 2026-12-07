@@ -8,7 +8,7 @@ from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import CONF_TARGET_COOK_TIME, DOMAIN
 from .coordinator import JouleDataUpdateCoordinator
 from .entity import JouleEntity
 
@@ -52,4 +52,12 @@ class JouleCookTimeNumber(JouleEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Set new cook time in minutes."""
-        self.coordinator.async_set_target_cook_time(int(value))
+        minutes = int(value)
+        self.coordinator.async_set_target_cook_time(minutes)
+        new_options = dict(self.coordinator.entry.options)
+        new_options[CONF_TARGET_COOK_TIME] = minutes
+        self.coordinator.hass.config_entries.async_update_entry(
+            self.coordinator.entry, options=new_options
+        )
+        if hasattr(self, "hass") and self.hass is not None:
+            self.async_write_ha_state()

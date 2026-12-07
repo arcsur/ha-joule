@@ -20,6 +20,7 @@ PLATFORMS: list[Platform] = [
 
 # Configuration and options
 CONF_AUTO_START_TIMER = "auto_start_timer"
+CONF_TARGET_COOK_TIME = "target_cook_time"
 CONF_IDLE_TIMEOUT = "idle_timeout"
 CONF_AUTH_SECRET = "auth_secret"
 CONF_AUTH_TOKEN = "auth_token"

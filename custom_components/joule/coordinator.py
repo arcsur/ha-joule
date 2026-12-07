@@ -25,6 +25,7 @@ from joule_ble import (
 from .const import (
     CONF_AUTO_START_TIMER,
     CONF_IDLE_TIMEOUT,
+    CONF_TARGET_COOK_TIME,
     DEFAULT_AUTO_START_TIMER,
     DEFAULT_COOK_TIME_MINUTES,
     DEFAULT_IDLE_TIMEOUT,
@@ -59,7 +60,9 @@ class JouleDataUpdateCoordinator(DataUpdateCoordinator[JouleState]):
         self._ble_device = ble_device
         self.address = entry.data[CONF_ADDRESS]
 
-        self.target_cook_time_minutes: int = DEFAULT_COOK_TIME_MINUTES
+        self.target_cook_time_minutes: int = int(
+            entry.options.get(CONF_TARGET_COOK_TIME, DEFAULT_COOK_TIME_MINUTES)
+        )
         self.auto_start_timer: bool = entry.options.get(
             CONF_AUTO_START_TIMER, DEFAULT_AUTO_START_TIMER
         )
@@ -445,6 +448,15 @@ class JouleDataUpdateCoordinator(DataUpdateCoordinator[JouleState]):
     def async_set_auto_start_timer(self, enabled: bool) -> None:
         """Update auto-start timer setting."""
         self.auto_start_timer = enabled
+        if (
+            enabled
+            and self.data is not None
+            and self.data.program_step == CookState.WAITING_FOR_FOOD
+        ):
+            _LOGGER.info(
+                "Auto-start timer enabled while waiting for food; advancing cook to active timer"
+            )
+            self.hass.async_create_task(self.async_drop_food())
 
     @callback
     def async_set_target_cook_time(self, minutes: int) -> None:
