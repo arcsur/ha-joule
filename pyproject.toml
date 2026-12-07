@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ha-joule"
-version = "1.0.3"
+version = "1.0.4"
 description = "Home Assistant integration for ChefSteps and Breville Joule sous vide immersion circulators"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "joule-ble>=1.0.2",
+    "joule-ble>=1.0.3",
 ]
 
 [tool.hatch.build.targets.wheel]
